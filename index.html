@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Cred Vidhya fee-financing platform prototype: student loan app, school portal, and ops admin console.">
+<title>Cred Vidhya</title>
+<style>
+/* Layout: fixed product-switcher strip on top; three surfaces (Student App / School Portal / Admin Console) toggled by [hidden], each with its own sticky sidebar + scrolling main; one shared token system */
+:root{
+  --bg:#eef1f7; --surface:#ffffff; --surface-2:#f4f6fb; --fg:#161c2d; --muted:#667085;
+  --line:#e4e8f0; --brand:#3b3ea8; --brand-2:#5457c7; --brand-weak:#e9eaf8;
+  --rail:#1b1e3d; --rail-fg:#c9ccea; --rail-active:#2b2f5f;
+  --head:#3b3ea8; --head-fg:#ffffff;
+  --good:#17824b; --good-weak:#dcf2e5; --warn:#b26b06; --warn-weak:#fbecd3; --bad:#c23b32; --bad-weak:#f8ddd9;
+  --info:#1f6fb2; --info-weak:#dcecf8;
+  --r:12px; --sidew:230px; --switch:54px;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --disp:"Space Grotesk","Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0b0d16; --surface:#131627; --surface-2:#1a1e32; --fg:#e7eaf3; --muted:#9aa2bd;
+  --line:#262b42; --brand:#7c7fe8; --brand-2:#8e91f0; --brand-weak:#1c1f3a;
+  --rail:#0c0e1b; --rail-fg:#b9bde0; --rail-active:#1d2140;
+  --head:#2a2d63; --head-fg:#eef0ff;
+  --good:#3fbd72; --good-weak:#12301f; --warn:#d99526; --warn-weak:#2d2410; --bad:#e26a5e; --bad-weak:#2e1613;
+  --info:#58a6e0; --info-weak:#122636;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#0b0d16; --surface:#131627; --surface-2:#1a1e32; --fg:#e7eaf3; --muted:#9aa2bd;
+  --line:#262b42; --brand:#7c7fe8; --brand-2:#8e91f0; --brand-weak:#1c1f3a;
+  --rail:#0c0e1b; --rail-fg:#b9bde0; --rail-active:#1d2140;
+  --head:#2a2d63; --head-fg:#eef0ff;
+  --good:#3fbd72; --good-weak:#12301f; --warn:#d99526; --warn-weak:#2d2410; --bad:#e26a5e; --bad-weak:#2e1613;
+  --info:#58a6e0; --info-weak:#122636;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--rail);z-index:90}
+h1,h2,h3,h4{margin:0;font-family:var(--disp);letter-spacing:-.01em;text-wrap:balance}
+.tnum{font-variant-numeric:tabular-nums}
+button{font:inherit}
+
+/* ---------- product switcher ---------- */
+.switch{position:sticky;top:env(safe-area-inset-top,0px);z-index:70;background:var(--rail);color:#fff;display:flex;align-items:center;gap:14px;height:var(--switch);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.switch .mark{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,var(--brand-2),#8e74e0);display:grid;place-items:center;color:#fff;font-family:var(--disp);font-weight:700;font-size:.82rem;flex:none}
+.switch .nm{font-family:var(--disp);font-weight:600;font-size:.95rem}
+.switch .nm span{color:var(--brand-2);font-size:.6rem;letter-spacing:.14em;display:block;margin-top:-2px}
+.pills{display:flex;gap:4px;background:rgba(255,255,255,.07);padding:4px;border-radius:10px;margin-left:8px}
+.pill{appearance:none;border:0;background:transparent;color:#c9ccea;font-size:.82rem;font-weight:500;padding:7px 13px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.pill[aria-selected="true"]{background:var(--surface);color:var(--fg)}
+.pill:focus-visible{outline:2px solid var(--brand-2);outline-offset:2px}
+.switch .right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.proto{font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;color:#f0c57a;background:rgba(240,197,122,.14);padding:3px 8px;border-radius:999px;font-weight:700}
+.tgl{appearance:none;border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;width:32px;height:32px;border-radius:8px;cursor:pointer}
+
+/* ---------- shared surface shell ---------- */
+.surface[hidden]{display:none}
+.shell{display:flex;min-height:calc(100vh - var(--switch))}
+.side{position:sticky;top:calc(var(--switch) + env(safe-area-inset-top,0px));align-self:flex-start;height:calc(100vh - var(--switch) - env(safe-area-inset-top,0px));width:var(--sidew);background:var(--rail);color:var(--rail-fg);display:flex;flex-direction:column;flex:none;overflow:hidden}
+.side .shdr{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.07);font-family:var(--disp);font-weight:600;color:#fff;font-size:.9rem;display:flex;align-items:center;gap:8px}
+.side .shdr small{font-size:.58rem;letter-spacing:.14em;color:var(--brand-2);font-weight:500;display:block}
+.side nav{padding:10px;display:flex;flex-direction:column;gap:2px;overflow-y:auto;flex:1}
+.ni{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:9px;color:var(--rail-fg);font-size:.86rem;cursor:pointer;border:0;background:transparent;width:100%;text-align:left}
+.ni:hover{background:rgba(255,255,255,.05);color:#fff}
+.ni.active{background:var(--rail-active);color:#fff;font-weight:500}
+.ni svg{width:17px;height:17px;flex:none;opacity:.9}
+.ni:focus-visible{outline:2px solid var(--brand-2);outline-offset:-2px}
+.sub{display:flex;flex-direction:column;gap:1px;margin:2px 0 2px 12px;padding-left:10px;border-left:1px solid rgba(255,255,255,.1)}
+.sub.collapsed{display:none}
+.si{padding:7px 10px;border-radius:7px;color:var(--rail-fg);font-size:.8rem;cursor:pointer;border:0;background:transparent;text-align:left;opacity:.82}
+.si:hover{background:rgba(255,255,255,.05);color:#fff;opacity:1}
+.si.active{color:#fff;opacity:1;font-weight:500}
+.si::before{content:"→ ";opacity:.5}
+.caret{margin-left:auto;transition:transform .2s}.caret.open{transform:rotate(90deg)}
+
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.tbar{position:sticky;top:calc(var(--switch) + env(safe-area-inset-top,0px));z-index:30;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:11px max(16px,env(safe-area-inset-right,0px)) 11px 18px}
+.burger{display:none;appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;width:36px;height:36px;cursor:pointer}
+.welcome{font-family:var(--disp);font-style:italic;font-weight:500;font-size:.92rem}
+.welcome b{color:var(--brand);font-style:normal}
+.ubox{margin-left:auto;display:flex;align-items:center;gap:9px}
+.avatar{width:34px;height:34px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);font-weight:600}
+.ubox .nm{font-size:.8rem;font-weight:600;line-height:1.15}.ubox .em{font-size:.7rem;color:var(--muted)}
+.content{padding:20px max(16px,env(safe-area-inset-right,0px)) 36px max(18px,env(safe-area-inset-left,0px));flex:1}
+.pt{display:flex;align-items:center;gap:12px;margin-bottom:18px}.pt h2{font-size:1.3rem}.pt::after{content:"";height:20px;width:1px;background:var(--line)}
+.view[hidden]{display:none}
+
+/* kpi */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:18px}
+.kpi{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;border-radius:14px;padding:16px 18px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 10px 22px -16px var(--brand)}
+.kpi .lab{font-size:.8rem;opacity:.92}.kpi .num{font-family:var(--disp);font-size:1.75rem;font-weight:700;margin-top:3px}
+.kpi svg{width:30px;height:30px;opacity:.6}
+.kpi.flat{background:var(--surface);color:var(--fg);border:1px solid var(--line);box-shadow:none}
+.kpi.flat .lab{color:var(--muted)}.kpi.flat .num{color:var(--fg)}
+.kpi.flat .sm{font-size:.72rem;margin-top:2px}.kpi.flat .sm.up{color:var(--good)}.kpi.flat .sm.down{color:var(--bad)}
+
+.cardgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.minit{width:100%;border-collapse:collapse;font-size:.85rem}
+.minit th{background:var(--head);color:var(--head-fg);text-align:left;padding:9px 14px;font-size:.78rem;font-weight:600}
+.minit td{padding:10px 14px;border-bottom:1px solid var(--line)}.minit tr:last-child td{border-bottom:0}
+.minit td:nth-child(n+2),.minit th:nth-child(n+2){text-align:right;font-variant-numeric:tabular-nums}
+
+.toolbar{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:13px 15px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:14px}
+.fld{display:flex;flex-direction:column;gap:5px}
+.fld label{font-size:.72rem;color:var(--muted);font-weight:600}
+.fld input,.fld select{font:inherit;font-size:.85rem;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)}
+.fld input:focus-visible,.fld select:focus-visible,.searchline input:focus-visible{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
+.btn{appearance:none;border:0;background:var(--brand);color:#fff;font-weight:600;font-size:.85rem;padding:10px 15px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.btn:hover{background:var(--brand-2)}.btn.excel{background:var(--good)}.btn.ghost{background:transparent;color:var(--brand);border:1px solid var(--brand)}
+.btn:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.searchline{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.searchline input,.searchline select{font:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)}
+.searchline input{min-width:190px}
+.searchlbl{font-size:.82rem;color:var(--muted);font-weight:600}
+
+.tablecard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.tablewrap{overflow-x:auto}
+.grid{width:100%;border-collapse:collapse;font-size:.84rem;min-width:760px}
+.grid thead th{background:var(--head);color:var(--head-fg);text-align:left;padding:11px 14px;font-size:.75rem;font-weight:600;white-space:nowrap}
+.grid tbody td{padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+.grid tbody tr:hover{background:var(--surface-2)}
+.grid .num{text-align:right;font-variant-numeric:tabular-nums}.grid .ctr{text-align:center}
+.badge{display:inline-block;font-size:.71rem;font-weight:700;padding:3px 10px;border-radius:6px;white-space:nowrap}
+.badge.paid,.badge.approved,.badge.disbursed,.badge.active{color:var(--good);background:var(--good-weak)}
+.badge.unpaid,.badge.kyc,.badge.review{color:var(--warn);background:var(--warn-weak)}
+.badge.overdue,.badge.rejected,.badge.default{color:var(--bad);background:var(--bad-weak)}
+.badge.new,.badge.credit{color:var(--info);background:var(--info-weak)}
+.actbtn{color:var(--brand);background:transparent;border:1px solid var(--brand-weak);border-radius:6px;padding:4px 10px;cursor:pointer;font-weight:600;font-size:.78rem}
+.tfoot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:11px 15px;font-size:.8rem;color:var(--muted)}
+.pager{display:flex;gap:4px}.pager button{border:1px solid var(--line);background:var(--surface);color:var(--fg);width:30px;height:30px;border-radius:7px;cursor:pointer}
+.pager button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.placeholder{background:var(--surface);border:1px dashed var(--line);border-radius:var(--r);padding:38px;text-align:center;color:var(--muted)}
+.placeholder b{color:var(--fg)}
+
+/* funnel */
+.funnel{display:flex;flex-direction:column;gap:7px}
+.fstage{display:flex;align-items:center;gap:12px}
+.fstage .fl{width:120px;font-size:.82rem;color:var(--muted);flex:none}
+.fstage .fb{flex:1;height:26px;background:var(--surface-2);border-radius:7px;overflow:hidden}
+.fstage .fb>span{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand-2));border-radius:7px;display:flex;align-items:center;justify-content:flex-end;padding-right:8px;color:#fff;font-size:.72rem;font-weight:600;font-variant-numeric:tabular-nums}
+.sectitle{font-family:var(--disp);font-weight:600;font-size:.95rem;margin:4px 0 12px}
+
+/* dpd chips */
+.dpd{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.dchip{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px;min-width:120px}
+.dchip .d{font-size:.72rem;color:var(--muted);font-weight:600}.dchip .n{font-family:var(--disp);font-size:1.35rem;font-weight:700;margin-top:3px}
+.dchip.warn{border-left:3px solid var(--warn)}.dchip.bad{border-left:3px solid var(--bad)}.dchip.good{border-left:3px solid var(--good)}
+
+/* ---------- student app (phone) ---------- */
+#surf-app .content{display:flex;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap;padding-top:30px}
+.phone{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--line);border-radius:30px;padding:13px;box-shadow:0 26px 60px -30px rgba(0,0,0,.45);flex:none}
+.pscreen{background:var(--bg);border-radius:20px;overflow:hidden;min-height:640px;display:flex;flex-direction:column}
+.pbar{background:var(--rail);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:8px;font-family:var(--disp);font-weight:600;font-size:.9rem}
+.pbar .mk{width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,var(--brand-2),#8e74e0);display:grid;place-items:center;font-size:.6rem;color:#fff}
+.pbody{padding:17px;flex:1;display:flex;flex-direction:column;gap:13px}
+.pdots{display:flex;gap:6px;justify-content:center;padding:2px 0}
+.pdots i{width:7px;height:7px;border-radius:999px;background:var(--line)}.pdots i.on{background:var(--brand);width:18px;transition:all .2s}
+.pstep{display:none;flex-direction:column;gap:13px}.pstep.on{display:flex;animation:fade .24s ease}
+@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.pstep.on{animation:none}}
+.pf{display:flex;flex-direction:column;gap:5px}
+.pf label{font-size:.74rem;color:var(--muted);font-weight:600}
+.pf input{font:inherit;font-size:.9rem;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg)}
+.pf input:focus-visible{outline:2px solid var(--brand);outline-offset:1px;border-color:var(--brand)}
+.pbtn{appearance:none;border:0;background:var(--brand);color:#fff;font-weight:600;font-size:.9rem;padding:13px;border-radius:11px;cursor:pointer;width:100%}
+.pbtn:hover{background:var(--brand-2)}.pbtn.ghost{background:transparent;color:var(--brand);border:1px solid var(--brand)}
+.pbtn:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.kyc{display:flex;flex-direction:column;gap:9px}
+.kyc .it{display:flex;align-items:center;gap:11px;padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--surface);font-size:.84rem}
+.tick{width:22px;height:22px;border-radius:999px;background:var(--good-weak);color:var(--good);display:grid;place-items:center;font-weight:700;font-size:.76rem;flex:none}
+.offer{background:var(--brand-weak);border:1px solid var(--brand);border-radius:14px;padding:16px;text-align:center}
+.offer .big{font-family:var(--disp);font-size:1.9rem;font-weight:700;color:var(--brand)}
+.nocost{display:inline-flex;align-items:center;gap:6px;font-size:.72rem;font-weight:700;color:var(--good);background:var(--good-weak);padding:4px 10px;border-radius:999px}
+.prow{display:flex;justify-content:space-between;font-size:.86rem;padding:8px 0;border-bottom:1px dashed var(--line)}
+.prow:last-child{border-bottom:0}.prow .l{color:var(--muted)}.prow .v{font-family:var(--disp);font-variant-numeric:tabular-nums}
+.prow.tot{border-top:2px solid var(--line);border-bottom:0;margin-top:3px;padding-top:10px;font-weight:600}
+.pos{color:var(--good)}
+.sched .e{display:flex;justify-content:space-between;font-size:.8rem;padding:9px 2px;border-bottom:1px dashed var(--line)}
+.sched .e.done{color:var(--muted)}.sched .e.done .st{color:var(--good)}
+.notepane{max-width:280px;font-size:.84rem;color:var(--muted)}
+.notepane h3{font-size:.95rem;color:var(--fg);margin-bottom:8px}
+.notepane ol{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:9px}
+.notepane b{color:var(--fg)}
+
+.scrim{display:none}
+@media(max-width:880px){
+  .cardgrid{grid-template-columns:1fr}
+  .side{position:fixed;top:0;left:0;bottom:0;height:auto;z-index:80;transform:translateX(-100%);transition:transform .22s;padding-top:calc(var(--switch) + env(safe-area-inset-top,0px))}
+  body.nav-open .side{transform:none}
+  .burger{display:block}
+  body.nav-open .scrim{display:block;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:75}
+  .ubox .meta{display:none}
+  .pills .pill{padding:7px 9px;font-size:.76rem}
+  .switch .nm span{display:none}
+}
+@media(prefers-reduced-motion:reduce){.side{transition:none}}
+footer{text-align:center;color:var(--muted);font-size:.74rem;padding:14px}footer b{color:var(--brand)}
+</style>
+<style>
+/* standalone resets (artifact skeleton is not present when self-hosted) */
+*{}
+img{max-width:100%}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<!-- ================= PRODUCT SWITCHER ================= -->
+<div class="switch">
+  <div class="mark">CV</div>
+  <div class="nm">Cred Vidhya<span>FEE FINANCING</span></div>
+  <div class="pills" role="tablist" aria-label="Choose surface">
+    <button class="pill" role="tab" aria-selected="false" data-surf="app">Student App</button>
+    <button class="pill" role="tab" aria-selected="true" data-surf="school">School Portal</button>
+    <button class="pill" role="tab" aria-selected="false" data-surf="admin">Admin Console</button>
+  </div>
+  <div class="right">
+    <span class="proto">Prototype</span>
+    <button class="tgl" id="theme" aria-label="Toggle theme">◐</button>
+  </div>
+</div>
+<div class="scrim" id="scrim"></div>
+
+<!-- ================= STUDENT APP ================= -->
+<section class="surface" id="surf-app" hidden>
+  <div class="content">
+    <div class="phone">
+      <div class="pscreen">
+        <div class="pbar"><span class="mk">CV</span>Cred Vidhya</div>
+        <div class="pbody">
+          <div class="pdots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+
+          <div class="pstep on" data-step="0">
+            <h3 style="font-size:1.1rem">Finance your admission</h3>
+            <p style="font-size:.84rem;color:var(--muted);margin:0">No co-applicant. No collateral under ₹20L. Decision in minutes.</p>
+            <div class="pf"><label>Course / annual fee</label><input value="₹10,00,000" inputmode="numeric"></div>
+            <div class="pf"><label>Institution</label><input value="Coventry University, UK"></div>
+            <div class="pf"><label>Mobile number</label><input value="+91 98xxxxxx21" inputmode="tel"></div>
+            <button class="pbtn" data-go="1">Check eligibility</button>
+          </div>
+
+          <div class="pstep" data-step="1">
+            <h3 style="font-size:1.1rem">Verify yourself</h3>
+            <p style="font-size:.84rem;color:var(--muted);margin:0">PAN, Aadhaar, a selfie and your bank mandate. Fully digital.</p>
+            <div class="kyc">
+              <div class="it"><span class="tick">✓</span>PAN · ABCPX1234K</div>
+              <div class="it"><span class="tick">✓</span>Aadhaar · XXXX XXXX 7781</div>
+              <div class="it"><span class="tick">✓</span>Selfie captured</div>
+              <div class="it"><span class="tick">✓</span>e-NACH mandate set</div>
+            </div>
+            <button class="pbtn" data-go="2">Run credit check</button>
+            <button class="pbtn ghost" data-go="0">Back</button>
+          </div>
+
+          <div class="pstep" data-step="2">
+            <div class="offer">
+              <div class="nocost">● No-cost EMI</div>
+              <div class="big">Approved</div>
+              <p style="margin:6px 0 0;font-size:.84rem;color:var(--muted)">CIBIL 612 · funded on institution guarantee</p>
+            </div>
+            <div class="prow"><span class="l">Loan amount</span><span class="v">₹10,00,000</span></div>
+            <div class="prow"><span class="l">Tenure</span><span class="v">12 months</span></div>
+            <div class="prow"><span class="l">Monthly EMI</span><span class="v">₹83,333</span></div>
+            <div class="prow tot"><span>Interest you pay</span><span class="v pos">₹0</span></div>
+            <button class="pbtn" data-go="3">Accept &amp; disburse</button>
+          </div>
+
+          <div class="pstep" data-step="3">
+            <h3 style="font-size:1.1rem">Disbursed to institution</h3>
+            <div class="offer" style="background:var(--good-weak);border-color:var(--good)">
+              <div class="big" style="color:var(--good)">₹10,00,000</div>
+              <p style="margin:6px 0 0;font-size:.84rem;color:var(--muted)">Paid to Coventry University · Ref CV-UTR-88213</p>
+            </div>
+            <div class="prow"><span class="l">Status</span><span class="v pos">Settled</span></div>
+            <div class="prow"><span class="l">First EMI</span><span class="v">05 Jan 2027</span></div>
+            <button class="pbtn" data-go="4">View repayment plan</button>
+          </div>
+
+          <div class="pstep" data-step="4">
+            <h3 style="font-size:1.1rem">Your repayments</h3>
+            <span class="nocost">● On track · 3 of 12 paid</span>
+            <div class="sched">
+              <div class="e done"><span>Jan 2027</span><span class="st">Paid ✓</span></div>
+              <div class="e done"><span>Feb 2027</span><span class="st">Paid ✓</span></div>
+              <div class="e done"><span>Mar 2027</span><span class="st">Paid ✓</span></div>
+              <div class="e"><span>Apr 2027</span><span>₹83,333 · due</span></div>
+              <div class="e"><span>May 2027</span><span>₹83,333</span></div>
+              <div class="e"><span>Jun 2027</span><span>₹83,333</span></div>
+            </div>
+            <button class="pbtn" data-go="4">Pay ₹83,333 by UPI</button>
+            <button class="pbtn ghost" data-go="0">Restart demo</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notepane">
+      <h3>Borrower journey</h3>
+      <ol>
+        <li><b>Apply.</b> Fee, institution, mobile. 60 seconds.</li>
+        <li><b>KYC.</b> PAN, Aadhaar, selfie, e-NACH. Vendor-run in production.</li>
+        <li><b>Decide.</b> Bureau pull plus your subprime scorecard. No-cost EMI offer.</li>
+        <li><b>Disburse.</b> NBFC pays the institution directly. Loan row hits the school portal.</li>
+        <li><b>Repay.</b> Auto-debit each month. Status drives the EMI Due Report.</li>
+      </ol>
+      <p style="margin-top:14px">Tap through the phone. All data fictional.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= SCHOOL PORTAL ================= -->
+<section class="surface" id="surf-school">
+  <div class="shell">
+    <aside class="side" data-side="school">
+      <div class="shdr"><div><div>School Portal</div><small>GREENWOOD INTL</small></div></div>
+      <nav>
+        <button class="ni active" data-view="sc-dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</button>
+        <button class="ni" data-view="sc-students"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Students</button>
+        <div>
+          <button class="ni" data-rep="sc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8"/><path d="M14 3h7v7"/></svg>Reports<svg class="caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
+          <div class="sub collapsed" data-sub="sc">
+            <button class="si" data-view="sc-gen" data-name="Cred Vidhya Credit">Cred Vidhya Credit</button>
+            <button class="si" data-view="sc-gen" data-name="Adjusted Credit">Adjusted Credit</button>
+            <button class="si" data-view="sc-gen" data-name="Payment By CV (V1)">Payment By CV (V1)</button>
+            <button class="si" data-view="sc-gen" data-name="Close Loan Report">Close Loan Report</button>
+            <button class="si" data-view="sc-emi">EMI Due Report</button>
+          </div>
+        </div>
+      </nav>
+    </aside>
+    <div class="main">
+      <header class="tbar"><button class="burger" data-burger aria-label="Menu">☰</button>
+        <div class="welcome">Welcome: <b>Greenwood International School</b></div>
+        <div class="ubox"><div class="avatar">G</div><div class="meta"><div class="nm">Greenwood Intl</div><div class="em">accounts@greenwood.edu.in</div></div></div>
+      </header>
+      <div class="content">
+        <!-- school dashboard -->
+        <section class="view" id="sc-dash">
+          <div class="pt"><h2>Dashboard</h2></div>
+          <div class="kpis">
+            <div class="kpi"><div><div class="lab">Total Students</div><div class="num tnum">1,538</div></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></div>
+            <div class="kpi"><div><div class="lab">Total Parents</div><div class="num tnum">1,538</div></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/></svg></div>
+            <div class="kpi"><div><div class="lab">Parents Using App</div><div class="num tnum">922</div></div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="2" width="10" height="20" rx="2"/></svg></div>
+          </div>
+          <div class="cardgrid">
+            <div class="card"><table class="minit"><thead><tr><th colspan="3" style="text-align:center">Fee Paid Using Application</th></tr><tr><th>Source</th><th>Number</th><th>Amount</th></tr></thead><tbody><tr><td>Loan</td><td>833</td><td>₹ 20,49,43,291</td></tr><tr><td>Direct / UPI</td><td>214</td><td>₹ 3,11,80,500</td></tr></tbody></table></div>
+            <div class="card"><table class="minit"><thead><tr><th colspan="2" style="text-align:center">Pending Fees</th></tr><tr><th>Students</th><th>Amount</th></tr></thead><tbody><tr><td>913</td><td>₹ 98,41,45,700</td></tr></tbody></table></div>
+            <div class="card"><table class="minit"><thead><tr><th colspan="3" style="text-align:center">Fee Loan Details</th></tr><tr><th>Type</th><th>Number</th><th>Amount</th></tr></thead><tbody><tr><td>Balance Fee Loans</td><td>578</td><td>₹ 6,29,38,180</td></tr><tr><td>Overdue (&gt; 10 Days)</td><td>0</td><td>₹ 0</td></tr></tbody></table></div>
+            <div class="card"><table class="minit"><thead><tr><th colspan="3" style="text-align:center">Holdback Position</th></tr><tr><th>Item</th><th>Loans</th><th>Amount</th></tr></thead><tbody><tr><td>Parked (first-loss)</td><td>578</td><td>₹ 31,46,900</td></tr><tr><td>Released (closed)</td><td>162</td><td>₹ 8,12,400</td></tr></tbody></table></div>
+          </div>
+        </section>
+        <!-- school students -->
+        <section class="view" id="sc-students" hidden>
+          <div class="pt"><h2>Student List</h2></div>
+          <div class="searchline"><span class="searchlbl">Search:</span><input id="scStuSearch" placeholder="Parent, student or mobile"><select><option>500</option><option>100</option></select>
+            <button class="btn ghost" data-add="student">+ Add Student</button><button class="btn excel">Download Excel</button></div>
+          <div class="tablecard"><div class="tablewrap"><table class="grid"><thead><tr><th>Parent Name</th><th>Mobile No</th><th>Student Name</th><th>Class</th><th class="num">Annual Fee</th><th class="ctr">Actions</th></tr></thead><tbody id="scStuBody"></tbody></table></div>
+            <div class="tfoot"><span>Showing 1 to 12 of 1,538 entries</span><div class="pager"><button>«</button><button class="on">1</button><button>2</button><button>3</button><button>»</button></div></div></div>
+        </section>
+        <!-- school emi -->
+        <section class="view" id="sc-emi" hidden>
+          <div class="pt"><h2>EMI Due Report</h2></div>
+          <div class="toolbar"><div class="fld"><label>From Date</label><input type="date" value="2026-12-05"></div><div class="fld"><label>To Date</label><input type="date" value="2026-12-05"></div><button class="btn">Search</button></div>
+          <div class="searchline"><span class="searchlbl">Search:</span><input id="scEmiSearch" placeholder="Borrower, student or mobile"><select><option>500</option><option>100</option></select><button class="btn excel">Download Excel</button></div>
+          <div class="tablecard"><div class="tablewrap"><table class="grid"><thead><tr><th>Loan Date</th><th>Mobile</th><th>Borrower</th><th>Student</th><th>Class</th><th class="num">Loan Amt</th><th class="ctr">EMI No</th><th class="num">EMI Amt</th><th>Due Date</th><th class="ctr">Status</th><th>Payment Date</th></tr></thead><tbody id="scEmiBody"></tbody></table></div>
+            <div class="tfoot"><span id="scEmiCount"></span><div class="pager"><button>«</button><button class="on">1</button><button>2</button><button>»</button></div></div></div>
+        </section>
+        <!-- generic -->
+        <section class="view" id="sc-gen" hidden><div class="pt"><h2 id="scGenTitle">Report</h2></div><div class="placeholder"><p><b id="scGenName">Report</b></p><p style="margin:0">Same table shape as the EMI Due Report, filtered for its own data. Wire to the loan ledger when the backend is live.</p></div></section>
+      </div>
+      <footer>© <b>Cred Vidhya</b> · School Portal · prototype, fictional data.</footer>
+    </div>
+  </div>
+</section>
+
+<!-- ================= ADMIN CONSOLE ================= -->
+<section class="surface" id="surf-admin" hidden>
+  <div class="shell">
+    <aside class="side" data-side="admin">
+      <div class="shdr"><div><div>Admin Console</div><small>CRED VIDHYA OPS</small></div></div>
+      <nav>
+        <button class="ni active" data-view="ad-dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Dashboard</button>
+        <button class="ni" data-view="ad-apps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg>Applications</button>
+        <button class="ni" data-view="ad-book"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Loan Book</button>
+        <button class="ni" data-view="ad-collect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Collections</button>
+        <button class="ni" data-view="ad-channels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/></svg>Channels</button>
+        <button class="ni" data-view="ad-holdback"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Holdback &amp; DLG</button>
+      </nav>
+    </aside>
+    <div class="main">
+      <header class="tbar"><button class="burger" data-burger aria-label="Menu">☰</button>
+        <div class="welcome">Ops: <b>Cred Vidhya</b></div>
+        <div class="ubox"><div class="avatar">Y</div><div class="meta"><div class="nm">Ops Admin</div><div class="em">ops@credvidhya.in</div></div></div>
+      </header>
+      <div class="content">
+        <!-- admin dashboard -->
+        <section class="view" id="ad-dash">
+          <div class="pt"><h2>Operations</h2></div>
+          <div class="kpis">
+            <div class="kpi flat"><div><div class="lab">Applications today</div><div class="num tnum">47</div><div class="sm up">▲ 12 vs yesterday</div></div></div>
+            <div class="kpi flat"><div><div class="lab">Pending approval</div><div class="num tnum">23</div><div class="sm">needs action</div></div></div>
+            <div class="kpi flat"><div><div class="lab">Disbursed MTD</div><div class="num tnum">₹2.9 Cr</div><div class="sm up">▲ 18%</div></div></div>
+            <div class="kpi flat"><div><div class="lab">Portfolio outstanding</div><div class="num tnum">₹38.2 Cr</div><div class="sm">1,940 loans</div></div></div>
+            <div class="kpi flat"><div><div class="lab">Weighted default</div><div class="num tnum">7.1%</div><div class="sm down">covered by holdback</div></div></div>
+            <div class="kpi flat"><div><div class="lab">Holdback balance</div><div class="num tnum">₹2.41 Cr</div><div class="sm">first-loss buffer</div></div></div>
+          </div>
+          <div class="cardgrid">
+            <div class="card" style="padding:16px"><div class="sectitle">Application funnel · this month</div>
+              <div class="funnel">
+                <div class="fstage"><span class="fl">New</span><div class="fb"><span style="width:100%">1,240</span></div></div>
+                <div class="fstage"><span class="fl">KYC complete</span><div class="fb"><span style="width:82%">1,017</span></div></div>
+                <div class="fstage"><span class="fl">Credit decision</span><div class="fb"><span style="width:68%">843</span></div></div>
+                <div class="fstage"><span class="fl">Approved</span><div class="fb"><span style="width:54%">670</span></div></div>
+                <div class="fstage"><span class="fl">Disbursed</span><div class="fb"><span style="width:47%">582</span></div></div>
+              </div>
+            </div>
+            <div class="card" style="padding:16px"><div class="sectitle">DLG exposure vs RBI cap</div>
+              <p style="font-size:.8rem;color:var(--muted);margin:0 0 10px">Formal Default Loss Guarantee capped at 5% of portfolio (RBI Digital Lending Directions, 2025).</p>
+              <div style="height:28px;border-radius:9px;background:var(--surface-2);border:1px solid var(--line);position:relative;overflow:hidden"><span style="position:absolute;inset:0 auto 0 0;width:86%;background:linear-gradient(90deg,var(--brand),var(--brand-2))"></span><span style="position:absolute;top:-3px;bottom:-3px;left:100%;width:2px;background:var(--bad)"></span></div>
+              <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:.78rem"><span style="color:var(--muted)">Structured DLG <b style="color:var(--brand)">4.3%</b></span><span style="color:var(--bad);font-weight:600">Cap 5.0%</span></div>
+            </div>
+          </div>
+        </section>
+        <!-- applications pipeline -->
+        <section class="view" id="ad-apps" hidden>
+          <div class="pt"><h2>Applications</h2></div>
+          <div class="searchline"><span class="searchlbl">Search:</span><input id="adAppSearch" placeholder="Applicant, student or channel"><select id="adAppStage"><option value="">All stages</option><option>New</option><option>KYC</option><option>Credit</option><option>Approved</option><option>Disbursed</option><option>Rejected</option></select>
+            <button class="btn ghost" data-add="app">+ New Application</button></div>
+          <div class="tablecard"><div class="tablewrap"><table class="grid"><thead><tr><th>App ID</th><th>Applicant</th><th>Student</th><th>Channel</th><th class="num">Amount</th><th class="ctr">CIBIL</th><th class="ctr">Stage</th><th class="ctr">Action</th></tr></thead><tbody id="adAppBody"></tbody></table></div>
+            <div class="tfoot"><span id="adAppCount"></span><div class="pager"><button>«</button><button class="on">1</button><button>2</button><button>3</button><button>»</button></div></div></div>
+        </section>
+        <!-- loan book -->
+        <section class="view" id="ad-book" hidden>
+          <div class="pt"><h2>Loan Book</h2></div>
+          <div class="searchline"><span class="searchlbl">Search:</span><input id="adBookSearch" placeholder="Borrower or loan id"><select><option>500</option></select><button class="btn excel">Download Excel</button></div>
+          <div class="tablecard"><div class="tablewrap"><table class="grid"><thead><tr><th>Loan ID</th><th>Borrower</th><th>Channel</th><th class="num">Principal</th><th class="num">Outstanding</th><th class="ctr">Paid/Total</th><th class="ctr">Status</th></tr></thead><tbody id="adBookBody"></tbody></table></div>
+            <div class="tfoot"><span id="adBookCount"></span><div class="pager"><button>«</button><button class="on">1</button><button>2</button><button>»</button></div></div></div>
+        </section>
+        <!-- collections -->
+        <section class="view" id="ad-collect" hidden>
+          <div class="pt"><h2>Collections</h2></div>
+          <div class="dpd">
+            <div class="dchip good"><div class="d">Current</div><div class="n tnum">1,742</div></div>
+            <div class="dchip warn"><div class="d">1–30 DPD</div><div class="n tnum">118</div></div>
+            <div class="dchip warn"><div class="d">31–60 DPD</div><div class="n tnum">47</div></div>
+            <div class="dchip bad"><div class="d">61–90 DPD</div><div class="n tnum">21</div></div>
+            <div class="dchip bad"><div class="d">90+ DPD</div><div class="n tnum">12</div></div>
+          </div>
+          <div class="tablecard"><div class="tablewrap"><table class="grid"><thead><tr><th>Loan ID</th><th>Borrower</th><th class="num">EMI Due</th><th>Due Date</th><th class="ctr">DPD</th><th class="ctr">Bucket</th><th class="ctr">Action</th></tr></thead><tbody id="adColBody"></tbody></table></div>
+            <div class="tfoot"><span id="adColCount"></span><div class="pager"><button>«</button><button class="on">1</button><button>»</button></div></div></div>
+        </section>
+        <!-- channels -->
+        <section class="view" id="ad-channels" hidden>
+          <div class="pt"><h2>Channels</h2></div>
+          <div class="searchline"><span class="searchlbl">Search:</span><input id="adChSearch" placeholder="Channel name"><button class="btn ghost" data-add="channel">+ Add Channel</button></div>
+          <div class="tablecard"><div class="tablewrap"><table class="grid"><thead><tr><th>Channel</th><th>Type</th><th class="num">Loans</th><th class="num">Outstanding</th><th class="num">Holdback</th><th class="ctr">Default</th><th class="ctr">Status</th></tr></thead><tbody id="adChBody"></tbody></table></div>
+            <div class="tfoot"><span id="adChCount"></span></div></div>
+        </section>
+        <!-- holdback -->
+        <section class="view" id="ad-holdback" hidden>
+          <div class="pt"><h2>Holdback &amp; DLG</h2></div>
+          <div class="cardgrid">
+            <div class="card" style="padding:16px"><div class="sectitle">Holdback ledger</div>
+              <div class="prow"><span class="l">Opening balance</span><span class="v">₹2.28 Cr</span></div>
+              <div class="prow"><span class="l">Parked this cycle</span><span class="v pos">+ ₹41.2 L</span></div>
+              <div class="prow"><span class="l">Adjusted vs defaults</span><span class="v" style="color:var(--bad)">− ₹19.8 L</span></div>
+              <div class="prow"><span class="l">Released (closed loans)</span><span class="v" style="color:var(--bad)">− ₹9.2 L</span></div>
+              <div class="prow tot"><span>Balance held by NBFC</span><span class="v">₹2.41 Cr</span></div>
+            </div>
+            <div class="card" style="padding:16px"><div class="sectitle">Structure note</div>
+              <p style="font-size:.84rem;color:var(--muted);margin:0 0 10px">Holdback is channel first-loss. Above 5% of portfolio it cannot ride as formal DLG under RBI 2025.</p>
+              <p style="font-size:.84rem;color:var(--muted);margin:0">Park the excess as security deposit or co-lending share. Get it blessed by an NBFC lawyer before scaling.</p>
+            </div>
+          </div>
+        </section>
+      </div>
+      <footer>© <b>Cred Vidhya</b> · Admin Console · prototype, fictional data.</footer>
+    </div>
+  </div>
+</section>
+
+<script>
+const inr=n=>n.toLocaleString("en-IN");
+const first=["ajay kumar das","Nahid Kusar","Prabhjot Singh","Chinthakindi Ramesh","Manik Shivdas","Manoj Sharma","Jagjeet Singh","Asmita Bansal","Syed Akhtar Rizvi","Mahesh Kumar","Aditya J","Jaswinder Kumar"];
+const studs=["aniket kumar das","Aiman Ali","Sambhav Singh","Sai Praneeth","Sujal Kamble","Tanmay Sharma","Harsh Choudhary","Ayush Bansal","Naila N","Devyani Kashyap","Ashwin A","Tanveer Singh"];
+const classes=["","","GERMANY PUBLIC","German Public","","BACHELORS","","","MBBS","","MASTERS","BSC CS"];
+const chans=["Global Admits Pvt Ltd","EduBridge Overseas","Skyline Study Abroad","NextGen Careers","Greenwood Intl School"];
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const mob=()=>"9"+Math.floor(100000000+Math.random()*899999999);
+
+// ---- school students ----
+const annual=[0,0,120000,95000,0,180000,0,0,250000,0,160000,110000];
+let extraStu=[];
+function scStu(q=""){
+  let rows=first.map((p,i)=>({p,m:mob(),s:studs[i],c:classes[i],f:annual[i]})).concat(extraStu);
+  rows=rows.filter(r=>!q||[r.p,r.s,r.m].join(" ").toLowerCase().includes(q.toLowerCase()));
+  document.getElementById("scStuBody").innerHTML=rows.map(r=>`<tr><td>${r.p}</td><td class="tnum">${r.m}</td><td>${r.s}</td><td>${r.c||"—"}</td><td class="num">${r.f?"₹ "+inr(r.f):"0"}</td><td class="ctr"><button class="actbtn">₹ Fees</button></td></tr>`).join("");
+}
+// ---- school emi ----
+const emi=first.map((b,i)=>{const loan=[180000,205000,240000,245000,250000,265000,270000,300000,320000,350000,245000,260000][i];const no=7+(i%4);const paid=Math.random()>0.32;return{ld:`${String(1+i).padStart(2,"0")}/May/2026`,mob:mob(),bor:b,stu:studs[i],cls:classes[i],loan,no,amt:Math.round(loan/(no+1)),due:"05/Dec/2026",status:paid?"paid":"unpaid",pd:paid?`0${1+(i%9)}/Dec/2026`:""};});
+function scEmi(q=""){
+  const rows=emi.filter(r=>!q||[r.bor,r.stu,r.mob].join(" ").toLowerCase().includes(q.toLowerCase()));
+  document.getElementById("scEmiBody").innerHTML=rows.map(r=>`<tr><td>${r.ld}</td><td class="tnum">${r.mob}</td><td>${r.bor}</td><td>${r.stu}</td><td>${r.cls||"—"}</td><td class="num">${inr(r.loan)}</td><td class="ctr">${r.no}</td><td class="num">${inr(r.amt)}</td><td>${r.due}</td><td class="ctr"><span class="badge ${r.status}">${r.status==="paid"?"Paid":"Unpaid"}</span></td><td>${r.pd||"—"}</td></tr>`).join("");
+  document.getElementById("scEmiCount").textContent=`Showing 1 to ${rows.length} of ${rows.length} entries`;
+}
+// ---- admin applications ----
+const stages=["new","kyc","credit","approved","disbursed","rejected"];
+const stageLbl={new:"New",kyc:"KYC",credit:"Credit",approved:"Approved",disbursed:"Disbursed",rejected:"Rejected"};
+let apps=[];
+for(let i=0;i<18;i++){const st=rnd(stages);apps.push({id:"CV"+(10420+i),app:rnd(first),stu:rnd(studs),ch:rnd(chans),amt:[180000,240000,300000,350000,420000,520000][i%6],cibil:560+Math.floor(Math.random()*160),st});}
+let extraApps=[];
+function adApps(){
+  const q=document.getElementById("adAppSearch").value.toLowerCase();
+  const sf=document.getElementById("adAppStage").value.toLowerCase();
+  const rows=apps.concat(extraApps).filter(r=>(!q||[r.app,r.stu,r.ch,r.id].join(" ").toLowerCase().includes(q))&&(!sf||r.st===sf));
+  document.getElementById("adAppBody").innerHTML=rows.map(r=>`<tr><td>${r.id}</td><td>${r.app}</td><td>${r.stu}</td><td>${r.ch}</td><td class="num">₹ ${inr(r.amt)}</td><td class="ctr">${r.cibil}</td><td class="ctr"><span class="badge ${r.st}">${stageLbl[r.st]}</span></td><td class="ctr"><button class="actbtn">Review</button></td></tr>`).join("");
+  document.getElementById("adAppCount").textContent=`Showing ${rows.length} applications`;
+}
+// ---- loan book ----
+function adBook(q=""){
+  const rows=first.map((b,i)=>{const p=[180000,240000,300000,350000,420000,245000,265000,320000,210000,275000,290000,230000][i];const total=9+(i%4);const paid=Math.min(total,2+(i%total));const out=Math.round(p*(total-paid)/total);const def=i%7===0;return{id:"CV"+(9800+i),bor:b,ch:rnd(chans),p,out,paid,total,status:def?"default":(out===0?"paid":"active")};}).filter(r=>!q||[r.bor,r.id].join(" ").toLowerCase().includes(q.toLowerCase()));
+  document.getElementById("adBookBody").innerHTML=rows.map(r=>`<tr><td>${r.id}</td><td>${r.bor}</td><td>${r.ch}</td><td class="num">₹ ${inr(r.p)}</td><td class="num">₹ ${inr(r.out)}</td><td class="ctr">${r.paid}/${r.total}</td><td class="ctr"><span class="badge ${r.status}">${r.status==="default"?"Default":r.status==="paid"?"Closed":"Active"}</span></td></tr>`).join("");
+  document.getElementById("adBookCount").textContent=`Showing ${rows.length} loans`;
+}
+// ---- collections ----
+function adCol(){
+  const rows=first.slice(0,9).map((b,i)=>{const dpd=[0,5,12,28,34,47,63,78,95][i];const bucket=dpd===0?"current":dpd<=30?"1-30":dpd<=60?"31-60":dpd<=90?"61-90":"90+";const cls=dpd===0?"paid":dpd<=60?"unpaid":"overdue";return{id:"CV"+(9800+i),bor:b,emi:[22776,29440,20000,35552,26667,27216,38889,27778,33334][i],due:"05/Dec/2026",dpd,bucket,cls};});
+  document.getElementById("adColBody").innerHTML=rows.map(r=>`<tr><td>${r.id}</td><td>${r.bor}</td><td class="num">₹ ${inr(r.emi)}</td><td>${r.due}</td><td class="ctr">${r.dpd}</td><td class="ctr"><span class="badge ${r.cls}">${r.bucket}</span></td><td class="ctr"><button class="actbtn">Remind</button></td></tr>`).join("");
+  document.getElementById("adColCount").textContent=`Showing ${rows.length} overdue lines`;
+}
+// ---- channels ----
+const chData=[["Global Admits Pvt Ltd","Agent",412,"9.4 Cr","78 L","6.1%","active"],["EduBridge Overseas","Agent",318,"7.1 Cr","61 L","7.8%","active"],["Skyline Study Abroad","Agent",265,"5.9 Cr","44 L","5.4%","active"],["NextGen Careers","Agent",198,"4.2 Cr","39 L","9.2%","review"],["Greenwood Intl School","Institute",147,"3.1 Cr","24 L","4.1%","active"]];
+let extraCh=[];
+function adCh(q=""){
+  const rows=chData.concat(extraCh).filter(r=>!q||r[0].toLowerCase().includes(q.toLowerCase()));
+  document.getElementById("adChBody").innerHTML=rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="num">${r[2]}</td><td class="num">₹ ${r[3]}</td><td class="num">₹ ${r[4]}</td><td class="ctr">${r[5]}</td><td class="ctr"><span class="badge ${r[6]==="review"?"review":"active"}">${r[6]==="review"?"Review":"Active"}</span></td></tr>`).join("");
+  document.getElementById("adChCount").textContent=`Showing ${rows.length} channels`;
+}
+scStu();scEmi();adApps();adBook();adCol();adCh();
+
+// ---- add-entry (demo-only prompts) ----
+document.addEventListener("click",e=>{
+  const a=e.target.closest("[data-add]"); if(!a) return;
+  const t=a.dataset.add;
+  if(t==="student"){extraStu.unshift({p:"New Parent",m:mob(),s:"New Student",c:"—",f:100000});scStu(document.getElementById("scStuSearch").value);}
+  if(t==="app"){extraApps.unshift({id:"CV"+(10500+extraApps.length),app:"New Applicant",stu:"New Student",ch:rnd(chans),amt:250000,cibil:600,st:"new"});adApps();}
+  if(t==="channel"){extraCh.unshift(["New Channel","Agent",0,"0","0","0.0%","review"]);adCh(document.getElementById("adChSearch").value);}
+});
+
+// searches
+document.getElementById("scStuSearch").addEventListener("input",e=>scStu(e.target.value));
+document.getElementById("scEmiSearch").addEventListener("input",e=>scEmi(e.target.value));
+document.getElementById("adAppSearch").addEventListener("input",adApps);
+document.getElementById("adAppStage").addEventListener("change",adApps);
+document.getElementById("adBookSearch").addEventListener("input",e=>adBook(e.target.value));
+document.getElementById("adChSearch").addEventListener("input",e=>adCh(e.target.value));
+
+// ---- surface switch ----
+const pills=[...document.querySelectorAll(".pill")];
+function surf(s){
+  pills.forEach(p=>p.setAttribute("aria-selected",p.dataset.surf===s));
+  document.querySelectorAll(".surface").forEach(v=>v.hidden=(v.id!=="surf-"+s));
+  document.body.classList.remove("nav-open");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+pills.forEach(p=>p.addEventListener("click",()=>surf(p.dataset.surf)));
+
+// ---- in-surface nav ----
+function viewNav(scope){
+  const root=document.querySelector(`#surf-${scope}`);
+  root.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{
+    const v=b.dataset.view;
+    root.querySelectorAll(".view").forEach(x=>x.hidden=true);
+    root.querySelectorAll(".ni,.si").forEach(x=>x.classList.remove("active"));
+    const el=root.querySelector("#"+v); if(el) el.hidden=false;
+    b.classList.add("active");
+    if(b.dataset.name){root.querySelector("#scGenTitle").textContent=b.dataset.name;root.querySelector("#scGenName").textContent=b.dataset.name;}
+    document.body.classList.remove("nav-open");
+    root.querySelector(".content").scrollIntoView({block:"start"});
+  }));
+}
+viewNav("school");viewNav("admin");
+
+// reports expander
+document.querySelectorAll("[data-rep]").forEach(btn=>btn.addEventListener("click",()=>{
+  const sub=document.querySelector(`[data-sub="${btn.dataset.rep}"]`);
+  sub.classList.toggle("collapsed");btn.querySelector(".caret").classList.toggle("open");
+}));
+
+// mobile drawer
+document.querySelectorAll("[data-burger]").forEach(b=>b.addEventListener("click",()=>document.body.classList.toggle("nav-open")));
+document.getElementById("scrim").addEventListener("click",()=>document.body.classList.remove("nav-open"));
+
+// student app steps
+document.querySelectorAll("#surf-app [data-go]").forEach(btn=>btn.addEventListener("click",()=>{
+  const n=+btn.dataset.go;
+  document.querySelectorAll("#surf-app .pstep").forEach(s=>s.classList.toggle("on",+s.dataset.step===n));
+  document.querySelectorAll("#surf-app .pdots i").forEach((d,i)=>d.classList.toggle("on",i===n));
+}));
+
+// theme
+document.getElementById("theme").addEventListener("click",()=>{
+  const r=document.documentElement;
+  const dark=r.getAttribute("data-theme")==="dark"||(!r.getAttribute("data-theme")&&matchMedia("(prefers-color-scheme:dark)").matches);
+  r.setAttribute("data-theme",dark?"light":"dark");
+});
+</script>
+</body>
+</html>
